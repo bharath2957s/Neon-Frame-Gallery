@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Enhanced Gallery Page</title>
+  <!-- Socket.IO Client Library -->
+  <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    /* CSS Variables for Easy Customization */
+    :root {
+      --primary-color: #2575fc;
+      --secondary-color: #6a11cb;
+      --bg-color: #23272A;
+      --text-color: #fff;
+      --hover-scale: 1.05;
+      --transition-speed: 0.3s;
+      --shadow-light: rgba(0, 0, 0, 0.3);
+      --shadow-dark: rgba(0, 0, 0, 0.7);
+    }
+
+    /* Keyframes for Normal RGB Glow (for modals & image borders) */
+    @keyframes rgbGlow { 
+      0% { box-shadow: 0 0 10px #ff0000; }
+      25% { box-shadow: 0 0 10px #00ff00; }
+      50% { box-shadow: 0 0 10px #0000ff; }
+      75% { box-shadow: 0 0 10px #ffff00; }
+      100% { box-shadow: 0 0 10px #ff0000; }
+    }
+    /* Keyframes for Intense RGB Glow (for modals already in use) */
+    @keyframes rgbGlowIntense {
+      0% { box-shadow: 0 0 20px #ff0000; }
+      25% { box-shadow: 0 0 20px #00ff00; }
+      50% { box-shadow: 0 0 20px #0000ff; }
+      75% { box-shadow: 0 0 20px #ffff00; }
+      100% { box-shadow: 0 0 20px #ff0000; }
+    }
+
+    /* Global Styles & Reset */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Roboto', Arial, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      line-height: 1.6;
+    }
+
+    /* Header Styles */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 20px;
+      background: linear-gradient(90deg, var(--primary-color), var(--secondary-color));
+      box-shadow: 0 2px 8px var(--shadow-light);
+    }
+    header nav a {
+      color: var(--text-color);
+      margin-right: 20px;
+      text-decoration: none;
+      transition: transform var(--transition-speed) ease, filter var(--transition-speed) ease;
+      display: inline-flex;
+      align-items: center;
+    }
+    header nav a svg {
+      width: 40px;
+      height: 40px;
+      transition: transform var(--transition-speed) ease, filter var(--transition-speed) ease;
+    }
+    header nav a:hover svg {
+      filter: brightness(1.2);
+      transform: scale(var(--hover-scale));
+    }
+    .page-title {
+      font-family: 'Montserrat', sans-serif;
+      font-size: 24px;
+      text-align: center;
+      flex: 1;
+    }
+    .profile-container {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .profile-icon { cursor: pointer; }
+    .profile-icon img {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 2px solid var(--text-color);
+      transition: transform var(--transition-speed) ease;
+    }
+    .profile-icon:hover img {
+      transform: scale(var(--hover-scale));
+    }
+    #loginBtn {
+      padding: 6px 12px;
+      border: none;
+      border-radius: 4px;
+      background: var(--primary-color);
+      color: var(--text-color);
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    /* Gallery Container & Masonry Layout */
+    .gallery-container {
+      padding: 20px;
+      max-width: 1200px;
+      margin: 20px auto;
+    }
+    .gallery-grid {
+      column-count: 3;
+      column-gap: 15px;
+    }
+    @media (max-width: 768px) {
+      .gallery-grid { column-count: 2; }
+    }
+    @media (max-width: 480px) {
+      .gallery-grid { column-count: 1; }
+    }
+    .gallery-item {
+      background: #444;
+      padding: 10px;
+      border-radius: 5px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform var(--transition-speed) ease, box-shadow var(--transition-speed) ease;
+      margin-bottom: 15px;
+      display: inline-block;
+      width: 100%;
+      break-inside: avoid;
+    }
+    .gallery-item:hover {
+      transform: scale(var(--hover-scale));
+      box-shadow: 0 4px 10px var(--shadow-dark);
+    }
+    .gallery-item .image-container {
+      display: block;
+      overflow: hidden;
+      position: relative;
+    }
+    /* Image styles with RGB glow border effect on hover.
+       Using the parent hover so the effect works even when the overlay is active. */
+    .gallery-item .image-container img {
+      width: 100%;
+      height: auto;
+      object-fit: cover;
+      border-radius: 5px;
+      border: 2px solid transparent;
+      transition: border var(--transition-speed) ease, box-shadow var(--transition-speed) ease;
+      display: block;
+    }
+    .gallery-item:hover .image-container img {
+      animation: rgbGlow 1.5s infinite;
+    }
+    .gallery-item .overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.6);
+      color: var(--text-color);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      opacity: 0;
+      transition: opacity var(--transition-speed) ease;
+      padding: 10px;
+      border-radius: 5px;
+    }
+    .gallery-item:hover .overlay { opacity: 1; }
+    .like-area {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+    }
+    .like-area button {
+      background: transparent;
+      border: none;
+      font-size: 32px;
+      cursor: pointer;
+      color: var(--primary-color);
+      transition: transform var(--transition-speed) ease;
+    }
+    .like-area button:hover { transform: scale(var(--hover-scale)); }
+    .like-area span {
+      font-size: 18px;
+      margin-left: 5px;
+    }
+
+    /* Floating Upload Button */
+    .floating-upload-btn {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      width: 60px;
+      height: 60px;
+      background-color: var(--primary-color);
+      color: #fff;
+      border-radius: 50%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+      font-size: 30px;
+      transition: box-shadow var(--transition-speed) ease, transform var(--transition-speed) ease;
+      z-index: 1000;
+      animation: pulse 2s infinite;
+    }
+    .floating-upload-btn:hover {
+      box-shadow: 0 0 15px 5px rgba(37,117,252,0.6);
+      transform: scale(1.05);
+    }
+    @keyframes pulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.1); }
+      100% { transform: scale(1); }
+    }
+
+    /* Modal Styles */
+    .modal {
+      position: fixed;
+      z-index: 100;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.7);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--transition-speed) ease;
+    }
+    .modal.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .modal-content {
+      background: #fff;
+      color: #333;
+      padding: 20px;
+      border-radius: 8px;
+      width: 90%;
+      max-width: 600px;
+      position: relative;
+      transform: scale(0.9);
+      opacity: 0;
+      transition: transform var(--transition-speed) ease, opacity var(--transition-speed) ease;
+    }
+    .modal.active .modal-content {
+      transform: scale(1);
+      opacity: 1;
+    }
+    .close-modal {
+      position: absolute;
+      top: 10px;
+      right: 15px;
+      font-size: 24px;
+      cursor: pointer;
+    }
+    /* Apply RGB Glow to the popup modal box and its image */
+    #imageModal .modal-content,
+    #imageModal .modal-content img {
+      animation: rgbGlow 1.5s infinite;
+      border: 2px solid transparent;
+    }
+    /* Also apply RGB Glow to the upload modal box */
+    #uploadModal .modal-content {
+      animation: rgbGlow 1.5s infinite;
+      border: 2px solid transparent;
+    }
+
+    /* Redesigned Profile Modal */
+    .modal.profile-modal {
+      background: rgba(0, 0, 0, 0.8);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .modal.profile-modal.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .profile-modal .modal-content {
+      background: #fff;
+      width: 90%;
+      max-width: 400px;
+      border-radius: 10px;
+      overflow: hidden;
+      position: relative;
+      animation: slideDown 0.5s ease;
+      box-shadow: 0 10px 25px var(--shadow-dark);
+      padding: 0;
+    }
+    /* Profile modal hover RGB Glow effect */
+    .profile-modal .modal-content:hover {
+      animation: rgbGlow 1.5s infinite;
+      border: 2px solid transparent;
+    }
+    @keyframes slideDown {
+      from { transform: translateY(-50px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .profile-modal .close-modal {
+      position: absolute;
+      top: 15px;
+      right: 20px;
+      font-size: 24px;
+      color: #fff;
+      z-index: 1;
+      cursor: pointer;
+    }
+    .profile-header {
+      background: linear-gradient(135deg, var(--secondary-color), var(--primary-color));
+      padding: 20px;
+      text-align: center;
+      color: #fff;
+      position: relative;
+    }
+    .profile-header .profile-picture {
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      border: 3px solid #fff;
+      margin: -40px auto 10px;
+      overflow: hidden;
+    }
+    .profile-header .profile-picture img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .profile-header #changeProfilePicBtn {
+      background: rgba(255,255,255,0.8);
+      border: none;
+      padding: 5px 10px;
+      border-radius: 20px;
+      margin-top: 10px;
+      cursor: pointer;
+      font-size: 12px;
+      transition: background var(--transition-speed) ease;
+    }
+    .profile-header #changeProfilePicBtn:hover {
+      background: rgba(255,255,255,1);
+    }
+    .profile-header h2 {
+      margin: 10px 0 5px;
+      font-size: 22px;
+      font-family: 'Montserrat', sans-serif;
+    }
+    .profile-header p {
+      margin: 0;
+      font-size: 14px;
+      opacity: 0.9;
+    }
+    .profile-body {
+      padding: 20px;
+      text-align: center;
+    }
+    .profile-body p {
+      margin: 10px 0;
+      color: #333;
+      font-size: 16px;
+    }
+    .profile-body button {
+      padding: 10px 20px;
+      background: var(--primary-color);
+      color: #fff;
+      border: none;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: background var(--transition-speed) ease;
+    }
+    .profile-body button:hover {
+      background: var(--secondary-color);
+    }
+    /* Added Login Time styling */
+    .login-time {
+      font-size: 14px;
+      margin-top: 10px;
+      color: #ccc;
+    }
+
+    /* Upload Modal Specific Styles */
+    .upload-modal-content input,
+    .upload-modal-content textarea {
+      width: 100%;
+      margin: 10px 0;
+      padding: 8px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+    }
+    .upload-modal-content button {
+      padding: 10px;
+      background-color: var(--primary-color);
+      color: #fff;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    /* Image Modal Specific Styles */
+    .image-modal-content img {
+      max-height: 50vh;
+      width: 100%;
+      object-fit: contain;
+      margin-bottom: 15px;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 10px;
+    }
+    .modal-actions button {
+      padding: 6px 10px;
+      background-color: var(--primary-color);
+      border: none;
+      color: #fff;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+      flex: 1;
+      margin: 0 5px;
+      transition: background var(--transition-speed) ease;
+    }
+    .modal-actions button:hover {
+      background-color: var(--secondary-color);
+    }
+
+    /* Comments Section */
+    #commentsSection {
+      margin-top: 20px;
+    }
+    #commentsList {
+      max-height: 200px;
+      overflow-y: auto;
+      margin-bottom: 10px;
+      border: 1px solid #ccc;
+      padding: 10px;
+      border-radius: 4px;
+      background: #f9f9f9;
+      color: #333;
+    }
+    .comment-item {
+      margin-bottom: 10px;
+      padding-bottom: 5px;
+      border-bottom: 1px solid #ddd;
+    }
+    #commentForm input {
+      width: 80%;
+      padding: 8px;
+      margin-right: 10px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+    }
+    #commentForm button {
+      padding: 8px 12px;
+      background-color: var(--primary-color);
+      border: none;
+      color: #fff;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <!-- Header -->
+  <header>
+    <nav>
+      <a href="3D Slider view.html" title="Play">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="#ffffff" viewBox="0 0 448 512">
+          <path d="M424.4 214.7L72.4 3.7C47.5-10.7 16 5.4 16 32v448c0 26.6 31.5 42.7 56.4 28.3l352-211c25.7-15.4 25.7-51.2 0-66.6z"/>
+        </svg>
+      </a>
+    </nav>
+    <div class="page-title">ART & Photo Gallery</div>
+    <div class="profile-container">
+      <div class="profile-icon" id="profileIcon" aria-label="User Profile">
+        <img src="https://img.icons8.com/ios-filled/50/ffffff/user-male-circle.png" alt="Profile">
+      </div>
+      <button id="loginBtn" style="display:none;">Login</button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main>
+    <div class="gallery-container">
+      <div class="gallery-grid" id="galleryGrid"></div>
+    </div>
+  </main>
+
+  <!-- Floating Upload Button -->
+  <div class="floating-upload-btn" id="openUploadModal" title="Upload Image">&#43;</div>
+
+  <!-- Redesigned Profile Modal -->
+  <div class="modal profile-modal" id="profileModal">
+    <div class="modal-content">
+      <span class="close-modal" id="closeProfileModal" aria-label="Close Modal">&times;</span>
+      <div class="profile-header">
+        <div class="profile-picture">
+          <img id="profilePic" src="https://via.placeholder.com/80" alt="Profile Picture">
+        </div>
+        <button id="changeProfilePicBtn">Change Picture</button>
+        <h2 id="profileName">User Name</h2>
+        <p id="profileEmail">user@example.com</p>
+      </div>
+      <div class="profile-body">
+        <p>Member since: <span id="memberSince">N/A</span></p>
+        <p class="login-time">Login Time: <span id="loginTime">--</span></p>
+        <button id="logoutBtn">Logout</button>
+      </div>
+    </div>
+    <input type="file" id="profilePicInput" accept="image/*" style="display:none;">
+  </div>
+
+  <!-- Upload Modal -->
+  <div class="modal" id="uploadModal">
+    <div class="modal-content upload-modal-content">
+      <span class="close-modal" id="closeUploadModal" aria-label="Close Modal">&times;</span>
+      <h2>Upload Image</h2>
+      <form id="uploadForm" enctype="multipart/form-data">
+        <input type="file" id="imageFile" name="imageFile" accept="image/*" required>
+        <input type="text" id="imageTitle" name="imageTitle" placeholder="Title" required>
+        <textarea id="imageDescription" name="imageDescription" placeholder="Description" required></textarea>
+        <button type="submit">Upload</button>
+      </form>
+    </div>
+    <!-- Apply RGB Glow to the Upload Modal Box -->
+    <style>
+      #uploadModal .modal-content {
+        animation: rgbGlow 1.5s infinite;
+        border: 2px solid transparent;
+      }
+    </style>
+  </div>
+
+  <!-- Image Modal with Edit, Delete, Like & Comments -->
+  <div class="modal" id="imageModal">
+    <div class="modal-content image-modal-content">
+      <span class="close-modal" id="closeImageModal" aria-label="Close Modal">&times;</span>
+      <img id="popupImage" src="" alt="Popup Image">
+      <div id="displayInfo">
+        <h3 id="popupTitle"></h3>
+        <p id="popupDescription"></p>
+        <p id="popupUploader"></p>
+      </div>
+      <div id="editFormContainer" style="display:none;">
+        <input type="text" id="editTitle" placeholder="Title">
+        <textarea id="editDescription" placeholder="Description"></textarea>
+        <button id="saveEdit">Save</button>
+        <button id="cancelEdit" class="cancel-btn">Cancel</button>
+        <button id="deletePost" style="background-color: #dc3545;">Delete Post</button>
+      </div>
+      <div class="modal-actions">
+        <button id="shareButton" title="Share">&#128279; Share</button>
+        <button id="downloadButton" title="Download">&#128229; Download</button>
+        <button id="editButton" style="display:none;" title="Edit">&#9998; Edit</button>
+        <button id="likeButton" title="Like">&#10084; <span id="likeCount">0</span></button>
+      </div>
+      <div id="commentsSection">
+        <h4>Comments</h4>
+        <div id="commentsList"></div>
+        <form id="commentForm">
+          <input type="text" id="commentInput" placeholder="Add a comment" required>
+          <button type="submit">Post</button>
+        </form>
+      </div>
+    </div>
+    <!-- Apply RGB Glow to the Image Modal Box and its Image -->
+    <style>
+      #imageModal .modal-content,
+      #imageModal .modal-content img {
+        animation: rgbGlow 1.5s infinite;
+        border: 2px solid transparent;
+      }
+    </style>
+  </div>
+
+  <!-- Script -->
+  <script>
+    // Check login status and toggle login button
+    document.addEventListener("DOMContentLoaded", () => {
+      const loginBtn = document.getElementById("loginBtn");
+      const userData = localStorage.getItem("user");
+      if (!userData) {
+        loginBtn.style.display = "block";
+      } else {
+        loginBtn.style.display = "none";
+      }
+      loginBtn.addEventListener("click", () => {
+        window.location.href = "file:///D:/project/art/final/%2310.html";
+      });
+    });
+
+    // Connect to Socket.IO server for real-time like updates
+    const socket = io("http://localhost:5000");
+    socket.on("likeUpdated", (data) => {
+      const { image_id, likes } = data;
+      document.querySelectorAll(`.gallery-item[data-id="${image_id}"]`).forEach(item => {
+        const likeCountSpan = item.querySelector('.gallery-like-count');
+        if (likeCountSpan) { likeCountSpan.textContent = likes; }
+      });
+      if (currentImageId == image_id) {
+        document.getElementById("likeCount").textContent = likes;
+      }
+    });
+
+    let currentImageId, currentUploader = "", currentTitle = "", currentDescription = "";
+    let isLiked = false, likeCount = 0;
+
+    function showModal(modal) { modal.classList.add("active"); }
+    function hideModal(modal) { modal.classList.remove("active"); }
+
+    /* Profile Modal Functionality with IST for Member Since and Login Time */
+    const profileIcon = document.getElementById("profileIcon");
+    const profileModal = document.getElementById("profileModal");
+    const closeProfileModal = document.getElementById("closeProfileModal");
+    profileIcon.addEventListener("click", () => {
+      const userData = localStorage.getItem("user");
+      if (userData) {
+        const user = JSON.parse(userData);
+        document.getElementById("profileName").textContent = user.name;
+        document.getElementById("profileEmail").textContent = user.email;
+        // Convert memberSince to IST if available
+        if (user.memberSince) {
+          document.getElementById("memberSince").textContent = new Date(user.memberSince).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
+        } else {
+          document.getElementById("memberSince").textContent = "N/A";
+        }
+        // Convert loginTime to IST; if not available, use current IST time
+        const loginTimeElem = document.getElementById("loginTime");
+        if (user.loginTime) {
+          loginTimeElem.textContent = new Date(user.loginTime).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
+        } else {
+          const nowIST = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
+          loginTimeElem.textContent = nowIST;
+          user.loginTime = new Date();
+          localStorage.setItem("user", JSON.stringify(user));
+        }
+        if(user.profile_pic) {
+          document.getElementById("profilePic").src = "http://localhost:5000" + user.profile_pic;
+        }
+      } else {
+        document.getElementById("profileName").textContent = "Guest";
+        document.getElementById("profileEmail").textContent = "guest@example.com";
+        document.getElementById("memberSince").textContent = "N/A";
+      }
+      showModal(profileModal);
+    });
+    closeProfileModal.addEventListener("click", () => hideModal(profileModal));
+    window.addEventListener("click", (e) => { if (e.target === profileModal) hideModal(profileModal); });
+
+    // Logout functionality
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      localStorage.removeItem("user");
+      alert("You have been logged out.");
+      window.location.href = "file:///D:/project/art/final/%2310.html";
+    });
+
+    // Profile Picture Update
+    const changeProfilePicBtn = document.getElementById("changeProfilePicBtn");
+    const profilePicInput = document.getElementById("profilePicInput");
+    changeProfilePicBtn.addEventListener("click", () => {
+      profilePicInput.click();
+    });
+    profilePicInput.addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        const userData = JSON.parse(localStorage.getItem("user"));
+        if (!userData || !userData.id) {
+          alert("User not logged in.");
+          return;
+        }
+        const formData = new FormData();
+        formData.append("profilePic", file);
+        formData.append("userId", userData.id);
+        try {
+          const res = await fetch("http://localhost:5000/api/upload-profile-pic", {
+            method: "POST",
+            body: formData
+          });
+          const data = await res.json();
+          if (data.success) {
+            document.getElementById("profilePic").src = "http://localhost:5000" + data.profilePicPath;
+            userData.profile_pic = data.profilePicPath;
+            localStorage.setItem("user", JSON.stringify(userData));
+            alert("Profile picture updated successfully.");
+          } else {
+            alert(data.message);
+          }
+        } catch (error) {
+          console.error("Error updating profile picture:", error);
+        }
+      }
+    });
+
+    /* Upload Modal Functionality */
+    const openUploadModal = document.getElementById("openUploadModal");
+    const uploadModal = document.getElementById("uploadModal");
+    const closeUploadModal = document.getElementById("closeUploadModal");
+    openUploadModal.addEventListener("click", () => {
+      const userData = localStorage.getItem("user");
+      if (!userData) {
+        alert("Please login to upload an image.");
+        window.location.href = "file:///D:/project/art/final/%2310.html";
+        return;
+      }
+      showModal(uploadModal);
+    });
+    closeUploadModal.addEventListener("click", () => hideModal(uploadModal));
+    window.addEventListener("click", (e) => { if (e.target === uploadModal) hideModal(uploadModal); });
+
+    /* Image Modal Functionality */
+    const imageModal = document.getElementById("imageModal");
+    const closeImageModal = document.getElementById("closeImageModal");
+    closeImageModal.addEventListener("click", () => hideModal(imageModal));
+    window.addEventListener("click", (e) => { if (e.target === imageModal) hideModal(imageModal); });
+
+    async function fetchComments(imageId) {
+      try {
+        const response = await fetch(`http://localhost:5000/api/comments/${imageId}`);
+        const data = await response.json();
+        if(data.success) {
+          const commentsList = document.getElementById("commentsList");
+          commentsList.innerHTML = "";
+          data.comments.forEach(comment => {
+            const commentItem = document.createElement("div");
+            commentItem.className = "comment-item";
+            commentItem.innerHTML = `<strong>${comment.commenter}:</strong> ${comment.comment}
+              <button data-comment-id="${comment.id}" class="delete-comment-btn" style="float:right;">&times;</button>`;
+            commentsList.appendChild(commentItem);
+          });
+          document.querySelectorAll(".delete-comment-btn").forEach(btn => {
+            btn.addEventListener("click", async () => {
+              const commentId = btn.getAttribute("data-comment-id");
+              const userData = JSON.parse(localStorage.getItem("user"));
+              const commenter = userData ? userData.name : "Anonymous";
+              try {
+                const res = await fetch(`http://localhost:5000/api/comments/${commentId}?commenter=${encodeURIComponent(commenter)}`, { method: "DELETE" });
+                const result = await res.json();
+                if(result.success) { fetchComments(currentImageId); }
+                else { alert(result.message); }
+              } catch (error) { console.error("Error deleting comment:", error); }
+            });
+          });
+        }
+      } catch (error) { console.error("Error fetching comments:", error); }
+    }
+
+    function openImageModal(id, src, title, description, uploader, likes = 0) {
+      currentImageId = id; 
+      currentUploader = uploader; 
+      currentTitle = title; 
+      currentDescription = description;
+      document.getElementById("popupImage").src = src;
+      document.getElementById("popupTitle").textContent = title;
+      document.getElementById("popupDescription").textContent = description;
+      document.getElementById("popupUploader").textContent = "Uploaded by: " + uploader;
+      
+      isLiked = false; 
+      likeCount = likes;
+      document.getElementById("likeCount").textContent = likeCount;
+      document.getElementById("likeButton").style.color = "#fff";
+      
+      const userData = JSON.parse(localStorage.getItem("user"));
+      if(userData && userData.name.trim().toLowerCase() === uploader.trim().toLowerCase()){
+        document.getElementById("editButton").style.display = "inline-block";
+      } else { 
+        document.getElementById("editButton").style.display = "none"; 
+      }
+      
+      document.getElementById("editFormContainer").style.display = "none";
+      document.getElementById("displayInfo").style.display = "block";
+      
+      showModal(imageModal);
+      fetchComments(id);
+      
+      // Share functionality
+      const shareButton = document.getElementById("shareButton");
+      shareButton.onclick = async () => {
+        if (navigator.share) {
+          try { 
+            await navigator.share({ title, text: description, url: src }); 
+          } catch (error) { 
+            console.error("Error sharing", error); 
+          }
+        } else {
+          try { 
+            await navigator.clipboard.writeText(src); 
+            alert("Image URL copied to clipboard"); 
+          } catch (err) { 
+            console.error("Failed to copy", err); 
+          }
+        }
+      };
+      
+      // Download functionality
+      const downloadButton = document.getElementById("downloadButton");
+      downloadButton.onclick = () => {
+        const a = document.createElement("a");
+        a.href = src;
+        a.download = title;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      };
+    }
+
+    /* Gallery Functionality */
+    const galleryGrid = document.getElementById("galleryGrid");
+    function addGalleryItem(id, src, title, description, uploader, likes = 0) {
+      if (!src.startsWith("http")) { 
+        src = "http://localhost:5000" + src; 
+      }
+      const galleryItem = document.createElement("div");
+      galleryItem.className = "gallery-item";
+      galleryItem.setAttribute("data-id", id);
+      galleryItem.innerHTML = `<div class="image-container">
+          <img src="${src}" alt="${title}" loading="lazy">
+          <div class="overlay">
+            <h3>${title}</h3>
+            <p>${description}</p>
+            <p>Uploaded by: ${uploader}</p>
+            <div class="like-area">
+              <button class="gallery-like-btn" title="Like">&#10084;</button>
+              <span class="gallery-like-count">${likes}</span>
+            </div>
+          </div>
+        </div>`;
+      galleryItem.addEventListener("click", () => {
+        openImageModal(id, src, title, description, uploader, likes);
+      });
+      galleryGrid.appendChild(galleryItem);
+      
+      const primaryColor = getComputedStyle(document.documentElement)
+                              .getPropertyValue('--primary-color').trim();
+      const likeButton = galleryItem.querySelector('.gallery-like-btn');
+      let liked = false; 
+      likeButton.style.color = primaryColor;
+      likeButton.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        const action = liked ? "unlike" : "like";
+        liked = !liked;
+        likeButton.style.color = liked ? "red" : primaryColor;
+        try {
+          const res = await fetch("http://localhost:5000/api/like-image", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ image_id: id, action })
+          });
+          const data = await res.json();
+          if(data.success){
+            // Like update handled via Socket.IO broadcast.
+          }
+        } catch (error) { 
+          console.error("Error processing like:", error); 
+        }
+      });
+    }
+
+    // Comment form submission
+    document.getElementById("commentForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const userData = localStorage.getItem("user");
+      if (!userData) {
+        alert("Please login to post a comment.");
+        window.location.href = "file:///D:/project/art/final/%2310.html";
+        return;
+      }
+      const commentInput = document.getElementById("commentInput");
+      const commentText = commentInput.value;
+      const userObj = JSON.parse(userData);
+      const commenter = userObj ? userObj.name : "Anonymous";
+      try {
+        const response = await fetch("http://localhost:5000/api/comments", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image_id: currentImageId, commenter, comment: commentText })
+        });
+        const result = await response.json();
+        if(result.success){
+          commentInput.value = "";
+          fetchComments(currentImageId);
+        } else { 
+          alert(result.message); 
+        }
+      } catch (error) { 
+        console.error("Error posting comment:", error); 
+      }
+    });
+
+    // Edit functionality
+    document.getElementById("editButton").addEventListener("click", () => {
+      document.getElementById("displayInfo").style.display = "none";
+      document.getElementById("editFormContainer").style.display = "block";
+      document.getElementById("editTitle").value = currentTitle;
+      document.getElementById("editDescription").value = currentDescription;
+    });
+
+    document.getElementById("saveEdit").addEventListener("click", async () => {
+      const newTitle = document.getElementById("editTitle").value;
+      const newDescription = document.getElementById("editDescription").value;
+      const userData = JSON.parse(localStorage.getItem("user"));
+      const uploader = userData ? userData.name : "Anonymous";
+      try {
+        const response = await fetch(`http://localhost:5000/api/images/${currentImageId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: newTitle, description: newDescription, uploader })
+        });
+        const result = await response.json();
+        if(result.success){
+          currentTitle = newTitle;
+          currentDescription = newDescription;
+          document.getElementById("popupTitle").textContent = newTitle;
+          document.getElementById("popupDescription").textContent = newDescription;
+          document.getElementById("editFormContainer").style.display = "none";
+          document.getElementById("displayInfo").style.display = "block";
+        } else { 
+          alert(result.message); 
+        }
+      } catch (error) { 
+        console.error("Error saving edit:", error); 
+      }
+    });
+
+    document.getElementById("cancelEdit").addEventListener("click", () => {
+      document.getElementById("editFormContainer").style.display = "none";
+      document.getElementById("displayInfo").style.display = "block";
+    });
+
+    // Delete functionality
+    document.getElementById("deletePost").addEventListener("click", async () => {
+      if(confirm("Are you sure you want to delete this post?")){
+        const userData = JSON.parse(localStorage.getItem("user"));
+        const uploader = userData ? userData.name : "Anonymous";
+        try {
+          const response = await fetch(`http://localhost:5000/api/delete-image/${currentImageId}?uploader=${encodeURIComponent(uploader)}`, { method: "DELETE" });
+          const result = await response.json();
+          if(result.success){
+            const galleryItem = document.querySelector(`.gallery-item[data-id="${currentImageId}"]`);
+            if(galleryItem){ galleryItem.remove(); }
+            hideModal(imageModal);
+          } else { 
+            alert(result.message); 
+          }
+        } catch (error) { 
+          console.error("Error deleting post:", error); 
+        }
+      }
+    });
+
+    // Like button functionality in modal
+    document.getElementById("likeButton").addEventListener("click", async function(){
+      const action = isLiked ? "unlike" : "like";
+      isLiked = !isLiked;
+      this.style.color = isLiked ? "red" : "#fff";
+      try {
+        const res = await fetch("http://localhost:5000/api/like-image", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image_id: currentImageId, action })
+        });
+        const data = await res.json();
+        if(data.success){
+          // Like update handled via Socket.IO broadcast.
+        }
+      } catch (error) { 
+        console.error("Error processing like:", error); 
+      }
+      document.getElementById("likeCount").textContent = likeCount;
+    });
+
+    // Upload form submission
+    document.getElementById("uploadForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fileInput = document.getElementById("imageFile");
+      const titleInput = document.getElementById("imageTitle");
+      const descInput = document.getElementById("imageDescription");
+      const file = fileInput.files[0];
+      const title = titleInput.value;
+      const description = descInput.value;
+      const userData = JSON.parse(localStorage.getItem("user"));
+      const uploader = userData ? userData.name : "Anonymous";
+      if (file) {
+        const formData = new FormData();
+        formData.append("imageFile", file);
+        formData.append("title", title);
+        formData.append("description", description);
+        formData.append("uploader", uploader);
+        try {
+          const response = await fetch("http://localhost:5000/api/upload-image", { method: "POST", body: formData });
+          const result = await response.json();
+          if (result.success) {
+            const newId = result.id || Date.now();
+            addGalleryItem(newId, result.imagePath, title, description, uploader, result.likes || 0);
+            hideModal(uploadModal);
+            fileInput.value = ""; 
+            titleInput.value = ""; 
+            descInput.value = "";
+          } else { 
+            console.error("Upload error:", result.message); 
+          }
+        } catch (error) { 
+          console.error("Error uploading image:", error); 
+        }
+      }
+    });
+
+    async function loadGallery() {
+      try {
+        const response = await fetch("http://localhost:5000/api/images");
+        const data = await response.json();
+        if (data.success) {
+          data.images.forEach(image => {
+            addGalleryItem(image.id, image.image_path, image.title, image.description, image.uploader, image.likes || 0);
+          });
+        } else { 
+          console.error("Error fetching images"); 
+        }
+      } catch (error) { 
+        console.error("Error:", error); 
+      }
+    }
+    
+    window.addEventListener("load", loadGallery);
+  </script>
+</body>
+</html>

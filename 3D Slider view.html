@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- Required Libraries -->
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r83/three.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jquery.imagesloaded/4.1.4/imagesloaded.pkgd.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/1.20.4/TweenMax.min.js"></script>
+  <script defer src="main.js"></script>
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400&family=Montserrat:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style1.css" />
+  <title>Dynamic Fullscreen Slider Gallery</title>
+  <style>
+    /* ---------- Enhanced Typography & Color Palette ---------- */
+    :root {
+      --primary-color: #2575fc;
+      --secondary-color: #6a11cb;
+      --accent-color: #00bfff;
+      --bg-dark: #111;
+      --header-bg: linear-gradient(90deg, var(--primary-color), var(--secondary-color));
+      --text-color: #eee;
+      --font-heading: 'Montserrat', sans-serif;
+      --font-body: 'Roboto', sans-serif;
+      --transition-speed: 0.3s;
+    }
+    body {
+      font-family: var(--font-body);
+      background: var(--bg-dark);
+      color: var(--text-color);
+      margin: 0;
+      padding: 0;
+    }
+    * { box-sizing: border-box; transition: all var(--transition-speed) ease; }
+    
+    /* ---------- Header (Sticky) ---------- */
+    header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      z-index: 200;
+      padding: 20px;
+      background: var(--header-bg);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.7);
+    }
+    header .inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+    }
+    header nav a.home-btn {
+      display: inline-flex;
+      align-items: center;
+    }
+    header nav a.home-btn svg {
+      width: 36px;
+      height: 36px;
+      fill: #fff;
+    }
+    header nav a.home-btn:hover svg {
+      filter: brightness(1.3);
+      transform: scale(1.1);
+    }
+    .header-title {
+      font-family: var(--font-heading);
+      font-size: 24px;
+      color: #fff;
+      text-align: center;
+      flex: 1;
+      text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+    }
+    .profile-container {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .profile-icon { cursor: pointer; }
+    .profile-icon img {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+    }
+    .profile-icon:hover {
+      transform: scale(1.1);
+      box-shadow: 0 0 12px rgba(0,123,255,0.7);
+    }
+    #loginBtn {
+      padding: 6px 12px;
+      border: none;
+      border-radius: 4px;
+      background: var(--primary-color);
+      color: #fff;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    
+    /* ---------- Slider & Background Effects ---------- */
+    #slider {
+      position: relative;
+      overflow: hidden;
+      width: 100%;
+      height: calc(100vh - 80px);
+      margin-top: 80px;
+      background: linear-gradient(135deg, #000 0%, #222 100%);
+    }
+    /* Pulsing radial gradient overlay */
+    #slider::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+      z-index: 1;
+      pointer-events: none;
+      animation: pulseBackground 10s infinite;
+    }
+    @keyframes pulseBackground {
+      0% { opacity: 0.6; }
+      50% { opacity: 0.8; }
+      100% { opacity: 0.6; }
+    }
+    .slider-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+    }
+    #slider-content {
+      position: absolute;
+      top: 20px;
+      left: 40px;
+      z-index: 10;
+      font-family: var(--font-heading);
+      color: #fff;
+      background: rgba(0,0,0,0.5);
+      padding: 10px 20px;
+      border-radius: 8px;
+      text-shadow: 1px 1px 3px rgba(0,0,0,0.6);
+    }
+    #slider-content h2 { font-size: 36px; margin-bottom: 10px; line-height: 1.2; }
+    #slider-content .meta { font-size: 14px; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 5px; }
+    #slider-content #slide-about { font-size: 18px; }
+    #slides { position: relative; width: 100%; height: 100%; }
+    
+    /* ---------- RGB Glow Effects ---------- */
+    @keyframes rgbGlow {
+      0% { box-shadow: 0 0 10px #ff0000; }
+      25% { box-shadow: 0 0 10px #00ff00; }
+      50% { box-shadow: 0 0 10px #0000ff; }
+      75% { box-shadow: 0 0 10px #ffff00; }
+      100% { box-shadow: 0 0 10px #ff0000; }
+    }
+    @keyframes rgbGlowIntense {
+      0% { box-shadow: 0 0 20px #ff0000; }
+      25% { box-shadow: 0 0 20px #00ff00; }
+      50% { box-shadow: 0 0 20px #0000ff; }
+      75% { box-shadow: 0 0 20px #ffff00; }
+      100% { box-shadow: 0 0 20px #ff0000; }
+    }
+    
+    /* ---------- Slide Items & Interactive Hover Effects ---------- */
+    .slide-item {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      transition: opacity 1s ease;
+    }
+    .slide-item.active { opacity: 1; }
+    .slide-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background-color: #000;
+      display: block;
+      margin: 0 auto;
+      transition: transform 0.3s ease, border 0.3s ease, box-shadow 0.3s ease;
+    }
+    .slide-item:hover img {
+      animation: rgbGlowIntense 1.5s infinite;
+      transform: scale(1.03) rotate(0.5deg);
+      border: 2px solid transparent;
+    }
+    .slide-item.active img {
+      animation: rgbGlow 1.5s infinite;
+      border: 2px solid transparent;
+    }
+    
+    .slide-overlay {
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+      background: rgba(0,0,0,0.4);
+      padding: 10px 15px;
+      border-radius: 8px;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 5px;
+    }
+    .slide-overlay .like-section,
+    .slide-overlay .comment-section { display: flex; align-items: center; cursor: pointer; }
+    .slide-overlay .like-icon,
+    .slide-overlay .comment-icon { font-size: 32px; margin-right: 5px; }
+    .slide-overlay .like-count,
+    .slide-overlay .comment-count { font-size: 16px; }
+    .ephemeral-comment {
+      position: absolute;
+      top: 50%;
+      right: 20px;
+      transform: translateY(-50%);
+      background: rgba(0,0,0,0.6);
+      color: #fff;
+      padding: 5px 10px;
+      border-radius: 5px;
+      font-size: 16px;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 11;
+    }
+    
+    /* ---------- Navigation Arrows ---------- */
+    .nav-arrow {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 40px;
+      height: 40px;
+      background: rgba(0,0,0,0.5);
+      border-radius: 50%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+      z-index: 15;
+      transition: background 0.3s ease, transform 0.3s ease;
+    }
+    .nav-arrow:hover {
+      background: rgba(0,0,0,0.8);
+      transform: translateY(-50%) scale(1.1);
+    }
+    .nav-arrow.left { left: 20px; }
+    .nav-arrow.right { right: 20px; }
+    .nav-arrow svg {
+      width: 20px;
+      height: 20px;
+      fill: #fff;
+    }
+    
+    /* ---------- Pagination (Centered) ---------- */
+    #pagination {
+      position: absolute;
+      bottom: 40px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 10px;
+      z-index: 10;
+    }
+    #pagination button {
+      width: 14px;
+      height: 14px;
+      border: none;
+      border-radius: 50%;
+      background: var(--accent-color);
+      opacity: 0.6;
+      cursor: pointer;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+    #pagination button:hover { transform: scale(1.2); opacity: 0.8; }
+    #pagination button.active { opacity: 1; transform: scale(1.2); }
+    
+    /* ---------- Enhanced Modal & Redesigned Comment Section ---------- */
+    .modal {
+      display: none;
+      position: fixed;
+      z-index: 300;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      overflow: auto;
+      background-color: rgba(0,0,0,0.5);
+    }
+    .modal-content {
+      background-color: #fefefe;
+      margin: 10% auto;
+      padding: 20px;
+      border: none;
+      width: 80%;
+      max-width: 400px;
+      border-radius: 12px;
+      position: relative;
+      font-family: var(--font-body);
+      color: #333;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    }
+    .close-modal {
+      color: #aaa;
+      position: absolute;
+      top: 10px;
+      right: 15px;
+      font-size: 28px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .close-modal:hover, .close-modal:focus { color: #000; }
+    /* Redesigned Comment Section */
+    #sliderCommentsContainer {
+      background: #222;
+      color: #fff;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.8);
+    }
+    #sliderCommentsContainer h3 {
+      font-family: var(--font-heading);
+      margin-bottom: 15px;
+      border-bottom: 1px solid #444;
+      padding-bottom: 10px;
+    }
+    .comment-item {
+      margin-bottom: 15px;
+      padding: 10px;
+      background: #333;
+      border-radius: 5px;
+    }
+    .comment-item strong {
+      display: block;
+      margin-bottom: 5px;
+      color: var(--accent-color);
+    }
+    #sliderCommentForm {
+      display: flex;
+      margin-top: 15px;
+    }
+    #sliderCommentForm input {
+      flex: 1;
+      padding: 10px;
+      border: 1px solid #444;
+      border-radius: 5px;
+      background: #333;
+      color: #fff;
+      margin-right: 10px;
+    }
+    #sliderCommentForm button {
+      padding: 10px 15px;
+      background: var(--primary-color);
+      border: none;
+      border-radius: 5px;
+      color: #fff;
+      cursor: pointer;
+      transition: background 0.3s ease;
+    }
+    #sliderCommentForm button:hover { background: var(--secondary-color); }
+    
+    /* ---------- Redesigned Profile Modal ---------- */
+    .modal.profile-modal {
+      background: rgba(0,0,0,0.8);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .modal.profile-modal.active { display: block; }
+    .profile-modal .modal-content {
+      background: #fff;
+      width: 90%;
+      max-width: 400px;
+      border-radius: 12px;
+      overflow: hidden;
+      position: relative;
+      animation: slideDown 0.5s ease;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      padding: 0;
+    }
+    @keyframes slideDown {
+      from { transform: translateY(-50px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .profile-modal .close-modal {
+      position: absolute;
+      top: 15px;
+      right: 20px;
+      font-size: 24px;
+      color: #fff;
+      z-index: 1;
+      cursor: pointer;
+    }
+    .profile-header {
+      background: linear-gradient(135deg, var(--secondary-color), var(--primary-color));
+      padding: 20px;
+      text-align: center;
+      color: #fff;
+      position: relative;
+    }
+    .profile-header .profile-picture {
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      border: 3px solid #fff;
+      margin: -40px auto 10px;
+      overflow: hidden;
+    }
+    .profile-header .profile-picture img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .profile-header #changeProfilePicBtn {
+      background: rgba(255,255,255,0.8);
+      border: none;
+      padding: 5px 10px;
+      border-radius: 20px;
+      margin-top: 10px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .profile-header #changeProfilePicBtn:hover {
+      background: rgba(255,255,255,1);
+    }
+    .profile-header h2 {
+      margin: 10px 0 5px;
+      font-size: 22px;
+      font-family: var(--font-heading);
+    }
+    .profile-header p {
+      margin: 0;
+      font-size: 14px;
+      opacity: 0.9;
+    }
+    .profile-body {
+      padding: 20px;
+      text-align: center;
+    }
+    .profile-body p {
+      margin: 10px 0;
+      color: #333;
+      font-size: 16px;
+    }
+    .profile-body button {
+      padding: 10px 20px;
+      background: var(--primary-color);
+      color: #fff;
+      border: none;
+      border-radius: 20px;
+      cursor: pointer;
+    }
+    .profile-body button:hover { background: var(--secondary-color); }
+    
+    /* ---------- Added: Login Time Styling ---------- */
+    .login-time {
+      font-size: 14px;
+      margin-top: 10px;
+      color: #ccc;
+    }
+    
+    /* ---------- New: Hover Effects for Profile Box and Comment Section ---------- */
+    /* Profile Modal Box Hover Effect */
+    .profile-modal .modal-content:hover {
+      animation: rgbGlow 1.5s infinite;
+      border: 2px solid transparent;
+    }
+    /* Comment Section Hover Effect */
+    #sliderCommentsContainer:hover {
+      animation: rgbGlow 1.5s infinite;
+      border: 2px solid transparent;
+    }
+  </style>
+</head>
+<body class="loading">
+  <!-- Header -->
+  <header>
+    <div class="inner">
+      <nav>
+        <a href="main page.html" class="home-btn" title="Home">
+          <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+            <path d="M32 12l22 22h-6v18h-12v-12h-8v12h-12v-18h-6z"/>
+          </svg>
+        </a>
+      </nav>
+      <div class="header-title">Image Slider</div>
+      <div class="profile-container">
+        <div class="profile-icon" id="profileIcon">
+          <img src="https://img.icons8.com/ios-filled/50/ffffff/user-male-circle.png" alt="Profile" />
+        </div>
+        <button id="loginBtn" style="display:none;">Login</button>
+      </div>
+    </div>
+  </header>
+  
+  <!-- Main Content -->
+  <main>
+    <div id="slider">
+      <div class="slider-inner">
+        <div id="slider-content">
+          <h2 id="slide-title"></h2>
+          <div class="meta">About</div>
+          <div id="slide-about"></div>
+        </div>
+        <div id="slides"></div>
+        <!-- Navigation Arrows -->
+        <div class="nav-arrow left" id="prevArrow">
+          <svg viewBox="0 0 20 20">
+            <polyline points="12 4 6 10 12 16" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="nav-arrow right" id="nextArrow">
+          <svg viewBox="0 0 20 20">
+            <polyline points="8 4 14 10 8 16" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+      <div id="pagination"></div>
+    </div>
+  </main>
+  
+  <!-- Slider Comments Modal -->
+  <div id="sliderCommentsModal" class="modal">
+    <div class="modal-content">
+      <span class="close-modal" id="closeSliderComments">&times;</span>
+      <div id="sliderCommentsContainer">
+        <h3>Comments</h3>
+        <div id="sliderCommentsList"></div>
+        <form id="sliderCommentForm">
+          <input type="text" id="sliderCommentInput" placeholder="Add a comment" required />
+          <button type="submit">Post</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Redesigned Profile Modal with Profile Pic Update -->
+  <div class="modal profile-modal" id="profileModal">
+    <div class="modal-content">
+      <span class="close-modal" id="closeProfileModal">&times;</span>
+      <div class="profile-header">
+        <div class="profile-picture">
+          <img id="profilePic" src="https://via.placeholder.com/80" alt="Profile Picture" />
+        </div>
+        <button id="changeProfilePicBtn">Change Picture</button>
+        <h2 id="profileName">User Name</h2>
+        <p id="profileEmail">user@example.com</p>
+      </div>
+      <div class="profile-body">
+        <!-- Display Member Since in IST -->
+        <p>Member since: <span id="memberSince">N/A</span></p>
+        <!-- Display Login Time in IST -->
+        <p class="login-time">Login Time: <span id="loginTime">--</span></p>
+        <button id="logoutBtn">Logout</button>
+      </div>
+    </div>
+    <input type="file" id="profilePicInput" accept="image/*" style="display:none;" />
+  </div>
+  
+  <script>
+    // Check login status and toggle login button
+    document.addEventListener("DOMContentLoaded", () => {
+      const loginBtn = document.getElementById("loginBtn");
+      const userData = localStorage.getItem("user");
+      if (!userData) { 
+        loginBtn.style.display = "block"; 
+      } else { 
+        loginBtn.style.display = "none"; 
+      }
+      loginBtn.addEventListener("click", () => { 
+        window.location.href = "login.html"; 
+      });
+    });
+    
+    // Profile Modal Functionality with IST for Login Time and Member Since
+    document.addEventListener("DOMContentLoaded", function () {
+      const userData = localStorage.getItem("user");
+      if (userData) {
+        const user = JSON.parse(userData);
+        document.getElementById("profileName").textContent = user.name;
+        document.getElementById("profileEmail").textContent = user.email;
+        // Convert memberSince to IST if it exists
+        if (user.memberSince) {
+          document.getElementById("memberSince").textContent = new Date(user.memberSince).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
+        } else {
+          document.getElementById("memberSince").textContent = "N/A";
+        }
+        // Convert loginTime to IST if available; otherwise, set current time
+        const loginTimeElem = document.getElementById("loginTime");
+        if (user.loginTime) {
+          loginTimeElem.textContent = new Date(user.loginTime).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
+        } else {
+          const nowIST = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
+          loginTimeElem.textContent = nowIST;
+          user.loginTime = new Date();
+          localStorage.setItem("user", JSON.stringify(user));
+        }
+        if(user.profile_pic) {
+          document.getElementById("profilePic").src = "http://localhost:5000" + user.profile_pic;
+        }
+      } else {
+        document.getElementById("profileName").textContent = "Guest";
+        document.getElementById("profileEmail").textContent = "guest@example.com";
+        document.getElementById("memberSince").textContent = "N/A";
+      }
+    });
+    
+    const profileIcon = document.getElementById("profileIcon");
+    const profileModal = document.getElementById("profileModal");
+    const closeProfileModal = document.getElementById("closeProfileModal");
+    profileIcon.addEventListener("click", () => { profileModal.style.display = "block"; });
+    closeProfileModal.addEventListener("click", () => { profileModal.style.display = "none"; });
+    window.addEventListener("click", (e) => { if (e.target === profileModal) { profileModal.style.display = "none"; } });
+    
+    // Logout Functionality
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      localStorage.removeItem("user");
+      alert("You have been logged out.");
+      window.location.href = "file:///D:/project/art/final/%2310.html";
+    });
+    
+    // Profile Picture Update
+    const changeProfilePicBtn = document.getElementById("changeProfilePicBtn");
+    const profilePicInput = document.getElementById("profilePicInput");
+    changeProfilePicBtn.addEventListener("click", () => { profilePicInput.click(); });
+    profilePicInput.addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        const userData = JSON.parse(localStorage.getItem("user"));
+        if (!userData || !userData.id) { 
+          alert("User not logged in."); 
+          return; 
+        }
+        const formData = new FormData();
+        formData.append("profilePic", file);
+        formData.append("userId", userData.id);
+        try {
+          const res = await fetch("http://localhost:5000/api/upload-profile-pic", { method: "POST", body: formData });
+          const data = await res.json();
+          if (data.success) {
+            document.getElementById("profilePic").src = "http://localhost:5000" + data.profilePicPath;
+            userData.profile_pic = data.profilePicPath;
+            localStorage.setItem("user", JSON.stringify(userData));
+            alert("Profile picture updated successfully.");
+          } else { 
+            alert(data.message); 
+          }
+        } catch (error) { 
+          console.error("Error updating profile picture:", error); 
+        }
+      }
+    });
+    
+    // Slider Functionality
+    let sliderCurrentImageId = null;
+    async function loadSliderImages() {
+      try {
+        const response = await fetch("http://localhost:5000/api/images");
+        const data = await response.json();
+        if (data.success) {
+          const slidesContainer = document.getElementById("slides");
+          const pagination = document.getElementById("pagination");
+          slidesContainer.innerHTML = "";
+          pagination.innerHTML = "";
+          
+          data.images.forEach((image, index) => {
+            let imageURL = image.image_path;
+            if (!imageURL.startsWith("http")) { 
+              imageURL = "http://localhost:5000" + imageURL; 
+            }
+            const slideDiv = document.createElement("div");
+            slideDiv.classList.add("slide-item");
+            if(index === 0) { 
+              slideDiv.style.opacity = "1"; 
+              slideDiv.classList.add("active"); 
+            } else { 
+              slideDiv.style.opacity = "0"; 
+            }
+            slideDiv.setAttribute("data-id", image.id);
+            slideDiv.innerHTML = `<img src="${imageURL}" alt="${image.title}">`;
+            
+            const slideOverlay = document.createElement("div");
+            slideOverlay.classList.add("slide-overlay");
+            slideOverlay.innerHTML = `
+              <div class="like-section">
+                <span class="like-icon" data-liked="false" style="color: #fff;">&#10084;</span>
+                <span class="like-count">${image.likes || 0}</span>
+              </div>
+              <div class="comment-section">
+                <span class="comment-icon">&#128172;</span>
+                <span class="comment-count">0</span>
+              </div>
+            `;
+            slideDiv.appendChild(slideOverlay);
+            const ephemeralComment = document.createElement("div");
+            ephemeralComment.classList.add("ephemeral-comment");
+            slideDiv.appendChild(ephemeralComment);
+            slidesContainer.appendChild(slideDiv);
+            
+            const pageBtn = document.createElement("button");
+            pageBtn.setAttribute("data-slide", index);
+            pageBtn.setAttribute("data-slide-title", image.title);
+            pageBtn.setAttribute("data-slide-about", `<p>${image.description}</p><p>Uploaded by: ${image.uploader}</p>`);
+            if (index === 0) pageBtn.classList.add("active");
+            pageBtn.addEventListener("click", function () {
+              const slides = document.querySelectorAll(".slide-item");
+              slides.forEach((slide, i) => {
+                if(i === index) {
+                  slide.classList.add("active");
+                  TweenMax.to(slide, 1, { opacity: 1 });
+                } else {
+                  slide.classList.remove("active");
+                  TweenMax.to(slide, 1, { opacity: 0 });
+                }
+              });
+              document.querySelectorAll("#pagination button").forEach(btn => btn.classList.remove("active"));
+              this.classList.add("active");
+              const overlay = document.getElementById("slider-content");
+              TweenMax.to(overlay, 0.3, { opacity: 0, y: -20, onComplete: () => {
+                overlay.innerHTML = `<h2 id="slide-title">${this.getAttribute("data-slide-title")}</h2>
+                                      <div class="meta">About</div>
+                                      <div id="slide-about">${this.getAttribute("data-slide-about")}</div>`;
+                TweenMax.to(overlay, 0.3, { opacity: 1, y: 0 });
+              }});
+            });
+            pagination.appendChild(pageBtn);
+            fetch(`http://localhost:5000/api/comments/${image.id}`)
+              .then(res => res.json())
+              .then(commentData => {
+                if (commentData.success) {
+                  const commentCount = commentData.comments.length;
+                  const commentCountSpan = slideDiv.querySelector('.comment-count');
+                  commentCountSpan.textContent = commentCount;
+                  pageBtn.setAttribute("data-comment-count", commentCount);
+                }
+              })
+              .catch(err => console.error("Error fetching comment count:", err));
+            const likeIcon = slideOverlay.querySelector('.like-icon');
+            const likeCountSpan = slideOverlay.querySelector('.like-count');
+            let liked = false;
+            likeIcon.addEventListener("click", async (e) => {
+              e.stopPropagation();
+              if (!liked) {
+                liked = true;
+                likeIcon.style.color = "red";
+                try {
+                  const res = await fetch("http://localhost:5000/api/like-image", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ image_id: image.id, action: "like" })
+                  });
+                  const result = await res.json();
+                  if(result.success) { likeCountSpan.textContent = result.likes; }
+                } catch (error) { console.error("Error liking image:", error); }
+              } else {
+                liked = false;
+                likeIcon.style.color = "#fff";
+                try {
+                  const res = await fetch("http://localhost:5000/api/like-image", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ image_id: image.id, action: "unlike" })
+                  });
+                  const result = await res.json();
+                  if(result.success) { likeCountSpan.textContent = result.likes; }
+                } catch (error) { console.error("Error unliking image:", error); }
+              }
+            });
+            const commentSection = slideOverlay.querySelector('.comment-section');
+            commentSection.addEventListener("click", () => {
+              sliderCurrentImageId = image.id;
+              loadSliderComments(image.id);
+              document.getElementById("sliderCommentsModal").style.display = "block";
+            });
+          });
+          const firstBtn = document.querySelector("#pagination button");
+          if (firstBtn) {
+            document.getElementById("slider-content").innerHTML = `<h2 id="slide-title">${firstBtn.getAttribute("data-slide-title")}</h2>
+              <div class="meta">About</div>
+              <div id="slide-about">${firstBtn.getAttribute("data-slide-about")}</div>`;
+          }
+        } else { console.error("Failed to load images from API."); }
+      } catch (error) { console.error("Error loading slider images:", error); }
+    }
+    document.addEventListener("DOMContentLoaded", loadSliderImages);
+    
+    // Auto Slide with Pause on Mouse Movement (only if mouse hasn't moved in last 1 second)
+    let lastMouseMoveTime = Date.now();
+    const sliderContainer = document.getElementById("slider");
+    sliderContainer.addEventListener("mousemove", (e) => {
+      lastMouseMoveTime = Date.now();
+      const sliderInner = document.querySelector(".slider-inner");
+      const x = (e.clientX / window.innerWidth - 0.5) * 20;
+      const y = (e.clientY / window.innerHeight - 0.5) * 20;
+      TweenMax.to(sliderInner, 0.5, { x: x, y: y });
+    });
+    function autoSlide() {
+      if (Date.now() - lastMouseMoveTime < 1000) return;
+      const paginationButtons = document.querySelectorAll("#pagination button");
+      if (!paginationButtons.length) return;
+      const activeButton = document.querySelector("#pagination button.active");
+      let currentSlide = parseInt(activeButton.getAttribute("data-slide"));
+      const totalSlides = paginationButtons.length;
+      const nextSlide = (currentSlide + 1) % totalSlides;
+      paginationButtons[nextSlide].click();
+    }
+    let autoSlideInterval = setInterval(autoSlide, 5000);
+    
+    // Navigation Arrows Functionality
+    const prevArrow = document.getElementById("prevArrow");
+    const nextArrow = document.getElementById("nextArrow");
+    prevArrow.addEventListener("click", () => {
+      const paginationButtons = document.querySelectorAll("#pagination button");
+      const activeButton = document.querySelector("#pagination button.active");
+      let currentSlide = parseInt(activeButton.getAttribute("data-slide"));
+      const totalSlides = paginationButtons.length;
+      const prevSlide = (currentSlide - 1 + totalSlides) % totalSlides;
+      paginationButtons[prevSlide].click();
+    });
+    nextArrow.addEventListener("click", () => {
+      const paginationButtons = document.querySelectorAll("#pagination button");
+      const activeButton = document.querySelector("#pagination button.active");
+      let currentSlide = parseInt(activeButton.getAttribute("data-slide"));
+      const totalSlides = paginationButtons.length;
+      const nextSlide = (currentSlide + 1) % totalSlides;
+      paginationButtons[nextSlide].click();
+    });
+    
+    let isScrolling = false;
+    document.addEventListener("wheel", function (e) {
+      e.preventDefault();
+      if (isScrolling) return;
+      isScrolling = true;
+      setTimeout(() => { isScrolling = false; }, 800);
+      const paginationButtons = document.querySelectorAll("#pagination button");
+      const activeButton = document.querySelector("#pagination button.active");
+      let currentSlide = parseInt(activeButton.getAttribute("data-slide"));
+      const totalSlides = paginationButtons.length;
+      if (e.deltaY > 0) {
+        const nextSlide = (currentSlide + 1) % totalSlides;
+        paginationButtons[nextSlide].click();
+      } else if (e.deltaY < 0) {
+        const prevSlide = (currentSlide - 1 + totalSlides) % totalSlides;
+        paginationButtons[prevSlide].click();
+      }
+    }, { passive: false });
+    
+    document.getElementById("slider").addEventListener("mousemove", function (e) {
+      const sliderInner = document.querySelector(".slider-inner");
+      const x = (e.clientX / window.innerWidth - 0.5) * 20;
+      const y = (e.clientY / window.innerHeight - 0.5) * 20;
+      TweenMax.to(sliderInner, 0.5, { x: x, y: y });
+    });
+    
+    async function loadSliderComments(imageId) {
+      try {
+        const res = await fetch(`http://localhost:5000/api/comments/${imageId}`);
+        const data = await res.json();
+        if (data.success) {
+          const commentsList = document.getElementById("sliderCommentsList");
+          commentsList.innerHTML = "";
+          data.comments.forEach(comment => {
+            const commentItem = document.createElement("div");
+            commentItem.className = "comment-item";
+            commentItem.innerHTML = `<strong>${comment.commenter}:</strong> ${comment.comment}`;
+            commentsList.appendChild(commentItem);
+          });
+        }
+      } catch (error) { console.error("Error fetching slider comments:", error); }
+    }
+    
+    const sliderCommentsModal = document.getElementById("sliderCommentsModal");
+    const closeSliderComments = document.getElementById("closeSliderComments");
+    closeSliderComments.addEventListener("click", () => { sliderCommentsModal.style.display = "none"; });
+    window.addEventListener("click", (e) => { if (e.target === sliderCommentsModal) { sliderCommentsModal.style.display = "none"; } });
+    
+    document.getElementById("sliderCommentForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const userData = localStorage.getItem("user");
+      if (!userData) {
+        alert("Please login to post a comment.");
+        window.location.href = "file:///D:/project/art/final/%2310.html";
+        return;
+      }
+      const commentInput = document.getElementById("sliderCommentInput");
+      const commentText = commentInput.value;
+      const userObj = JSON.parse(userData);
+      const commenter = userObj ? userObj.name : "Anonymous";
+      try {
+        const response = await fetch("http://localhost:5000/api/comments", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image_id: sliderCurrentImageId, commenter, comment: commentText })
+        });
+        const result = await response.json();
+        if(result.success){
+          commentInput.value = "";
+          loadSliderComments(sliderCurrentImageId);
+          const slideDiv = document.querySelector(`.slide-item[data-id="${sliderCurrentImageId}"]`);
+          if(slideDiv) {
+            const commentCountSpan = slideDiv.querySelector('.comment-count');
+            let currentCount = parseInt(commentCountSpan.textContent) || 0;
+            commentCountSpan.textContent = currentCount + 1;
+            const ephemeralComment = slideDiv.querySelector('.ephemeral-comment');
+            ephemeralComment.textContent = commentText;
+            TweenMax.to(ephemeralComment, 0.5, { opacity: 1 });
+            setTimeout(() => { TweenMax.to(ephemeralComment, 0.5, { opacity: 0 }); }, 2000);
+          }
+        } else { alert(result.message); }
+      } catch (error) { console.error("Error posting comment:", error); }
+    });
+  </script>
+</body>
+</html>
